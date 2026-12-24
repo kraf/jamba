@@ -1,9 +1,13 @@
 export const ROWS = ['1', '2', '3', '4', '5', '6', 'max', 'min', 'trips', 'straight', 'full', 'poker', 'jamba']
 export const COLS = ['down', 'up', 'free', 'call']
 export const MAX_PLAYERS = 10
+export const MAX_NAME = 20
+export const DICE = [0, 1, 2, 3, 4]
+
+const [ONES, MAX, MIN, TRIPS] = ['1', 'max', 'min', 'trips'].map(row => ROWS.indexOf(row))
 
 const sum = xs => xs.reduce((a, b) => a + b, 0)
-const defaultRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
+const cryptoRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
 
 export function score(row, dice) {
   const counts = [0, 0, 0, 0, 0, 0, 0]
@@ -32,13 +36,13 @@ export function score(row, dice) {
 }
 
 export function subtotals(cells) {
-  const numbers = sum(cells.slice(0, 6))
-  const [ones, max, min] = [cells[0], cells[6], cells[7]]
+  const numbers = sum(cells.slice(ONES, MAX))
+  const [ones, max, min] = [cells[ONES], cells[MAX], cells[MIN]]
   const complete = [ones, max, min].every(c => c !== null)
   return {
     numbers: numbers >= 60 ? numbers + 30 : numbers,
     range: complete ? Math.max(0, max - min) * ones : 0,
-    combos: sum(cells.slice(8))
+    combos: sum(cells.slice(TRIPS))
   }
 }
 
@@ -56,8 +60,10 @@ export function newGame(players, cols, id) {
       cells: Object.fromEntries(cols.map(c => [c, ROWS.map(() => null)]))
     })),
     turn: 0,
+    turns: 0,
     rolls: 0,
     dice: null,
+    held: [],
     called: null,
     last: null,
     over: false
@@ -66,8 +72,6 @@ export function newGame(players, cols, id) {
 
 export const current = g => g.players[g.turn]
 
-export const turnKey = g =>
-  [g.id, g.turn, sum(g.players.map(p => Object.values(p.cells).flat().filter(c => c !== null).length))].join(':')
 const isFull = p => Object.values(p.cells).every(c => !c.includes(null))
 
 export function canWrite(g, col, row) {
@@ -95,11 +99,16 @@ export const mustCall = g =>
 
 export const canRoll = g => !g.over && g.rolls < 3 && !mustCall(g)
 
-export function roll(g, held = [], random = defaultRandom) {
-  if (!canRoll(g) || (g.rolls && held.length > 4)) return g
-  const dice = Array.from({length: 5}, (_, i) =>
-    g.rolls && held.includes(i) ? g.dice[i] : 1 + Math.floor(random() * 6)
-  )
+export const canHold = g => g.rolls > 0 && canRoll(g)
+
+export function hold(g, die) {
+  if (!canHold(g)) return g
+  return {...g, held: g.held.includes(die) ? g.held.filter(d => d !== die) : [...g.held, die]}
+}
+
+export function roll(g, random = cryptoRandom) {
+  if (!canRoll(g) || g.held.length === DICE.length) return g
+  const dice = DICE.map(i => (g.held.includes(i) ? g.dice[i] : 1 + Math.floor(random() * 6)))
   return {...g, dice, rolls: g.rolls + 1}
 }
 
@@ -122,39 +131,46 @@ export function skip(g) {
 }
 
 function advance(g) {
-  Object.assign(g, {rolls: 0, dice: null, called: null})
-  const n = g.players.length
-  for (let i = 1; i <= n; i++) {
-    const turn = (g.turn + i) % n
-    if (!g.players[turn].out && !isFull(g.players[turn])) return {...g, turn}
-  }
-  return {...g, over: true}
+  const next = {...g, turns: g.turns + 1, rolls: 0, dice: null, held: [], called: null}
+  const {length} = g.players
+  const order = Array.from({length}, (_, i) => (g.turn + 1 + i) % length)
+  const turn = order.find(i => !g.players[i].out && !isFull(g.players[i]))
+  return turn === undefined ? {...next, over: true} : {...next, turn}
 }
 
 export const isNewer = (a, b) => !!a && (!b || a.id > b.id || (a.id === b.id && a.seq > b.seq))
 
 const isInt = (x, min, max) => Number.isInteger(x) && x >= min && x <= max
-const isCell = c => c === null || isInt(c, 0, 80)
+const isCount = x => isInt(x, 0, Number.MAX_SAFE_INTEGER)
+const isListOf = (xs, isItem, length) => Array.isArray(xs) && (length === undefined || xs.length === length) && xs.every(isItem)
+const isDistinct = xs => new Set(xs).size === xs.length
+const isRow = x => isInt(x, 0, ROWS.length - 1)
+const isCell = x => x === null || isInt(x, 0, 80)
 
-export const isGame = g =>
-  !!g &&
-  Number.isSafeInteger(g.id) &&
-  Number.isSafeInteger(g.seq) &&
-  Array.isArray(g.cols) &&
-  g.cols.length > 0 &&
-  g.cols.every(c => COLS.includes(c)) &&
-  Array.isArray(g.players) &&
-  isInt(g.players.length, 1, MAX_PLAYERS) &&
-  g.players.every(
-    p =>
-      typeof p?.id === 'string' &&
-      typeof p.name === 'string' &&
-      p.cells &&
-      Object.keys(p.cells).length === g.cols.length &&
-      g.cols.every(c => p.cells[c]?.length === ROWS.length && Array.from(p.cells[c]).every(isCell))
-  ) &&
-  isInt(g.turn, 0, g.players.length - 1) &&
-  isInt(g.rolls, 0, 3) &&
-  (g.rolls ? g.dice?.length === 5 && Array.from(g.dice).every(d => isInt(d, 1, 6)) : g.dice === null) &&
-  (g.called === null || isInt(g.called, 0, ROWS.length - 1)) &&
-  (g.last === null || (isInt(g.last?.player, 0, g.players.length - 1) && isInt(g.last.row, 0, ROWS.length - 1)))
+const isPlayer = (p, cols) =>
+  typeof p?.id === 'string' &&
+  typeof p.name === 'string' &&
+  p.name.length <= MAX_NAME &&
+  typeof p.out === 'boolean' &&
+  !!p.cells &&
+  Object.keys(p.cells).length === cols.length &&
+  cols.every(c => isListOf(p.cells[c], isCell, ROWS.length))
+
+// Games arrive from other players' browsers and from storage, so nothing about them is certain.
+export function isGame(g) {
+  if (!g || !isListOf(g.cols, c => COLS.includes(c)) || !g.cols.length || !isDistinct(g.cols)) return false
+  if (!isListOf(g.players, p => isPlayer(p, g.cols)) || !isInt(g.players.length, 1, MAX_PLAYERS)) return false
+  const isSeat = x => isInt(x, 0, g.players.length - 1)
+  return (
+    [g.id, g.seq, g.turns].every(isCount) &&
+    typeof g.over === 'boolean' &&
+    isSeat(g.turn) &&
+    isInt(g.rolls, 0, 3) &&
+    (g.rolls ? isListOf(g.dice, d => isInt(d, 1, 6), DICE.length) : g.dice === null) &&
+    isListOf(g.held, d => DICE.includes(d)) &&
+    isDistinct(g.held) &&
+    (g.rolls > 0 || !g.held.length) &&
+    (g.called === null || (isRow(g.called) && g.cols.includes('call'))) &&
+    (g.last === null || (isSeat(g.last?.player) && isRow(g.last.row) && g.cols.includes(g.last.col) && isInt(g.last.value, 0, 80)))
+  )
+}

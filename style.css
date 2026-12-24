@@ -40,15 +40,18 @@
   color-scheme: light;
   --cloth: #1d4d39;
   --felt: #0c271c;
+  --felt-line: #3b7a60;
   --die: #dc2c42;
   --mark: #ffd24a;
   --paper: #fcfdfb;
   --print: #1c6b4a;
   --print-faint: #cfe3d8;
   --print-wash: #eef6f1;
+  --print-line: #9cc4b0;
   --pen: #22399b;
   --pencil: #b3122b;
   --ink: #18231d;
+  --ink-soft: #47594f;
   --die-size: 3rem;
   --row: clamp(1.75rem, calc((100dvh - 17.75rem) / 17), 2.25rem);
 }
@@ -138,7 +141,7 @@ button:disabled {
 }
 
 button.primary:disabled {
-  color: #47594f;
+  color: var(--ink-soft);
   background: var(--print-faint);
   border-color: var(--print-faint);
 }
@@ -228,7 +231,7 @@ fieldset {
 
 .aside {
   font-size: 0.9375rem;
-  color: #47594f;
+  color: var(--ink-soft);
 }
 
 .problem {
@@ -282,13 +285,12 @@ fieldset {
   border-color: #fff;
 }
 
-.tab.active {
+.tabs .tab.active {
   background: var(--mark);
-  border-color: var(--mark);
 }
 
-.tab.active[aria-pressed='true'] {
-  background: var(--mark);
+.tab.active:not([aria-pressed='true']) {
+  border-color: var(--mark);
 }
 
 .tab-name {
@@ -376,7 +378,7 @@ td {
 
 tbody td,
 tbody th {
-  border: 1px solid #9cc4b0;
+  border: 1px solid var(--print-line);
 }
 
 .sum th,
@@ -384,7 +386,6 @@ tbody th {
   background: var(--print-faint);
   color: #124a33;
   font-weight: 600;
-  border-color: #9cc4b0;
 }
 
 .pen {
@@ -408,24 +409,16 @@ tbody th {
   height: calc(var(--row) - 1px);
   min-height: 0;
   padding: 0;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: #7b8a82;
-  background: #f4f9f6;
+  background: none;
   border: 0;
   border-radius: 0;
 }
 
-.cell.plain {
-  background: none;
-}
-
-.cell.plain[aria-pressed='true'] {
-  background: var(--pen);
-}
-
-.called .cell.plain[aria-pressed='true'] {
-  background: none;
+.hint {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #7b8a82;
+  background: #f4f9f6;
 }
 
 .hints {
@@ -436,7 +429,7 @@ tbody th {
   padding: 0;
   font-size: 0.875rem;
   line-height: 1;
-  border: 1px solid #9cc4b0;
+  border: 1px solid var(--print-line);
   border-radius: 4px;
 }
 
@@ -476,7 +469,7 @@ tbody th {
   gap: 0.5rem;
   color: #fff;
   background: var(--felt);
-  border-top: 2px solid #3b7a60;
+  border-top: 2px solid var(--felt-line);
 }
 
 .tray :focus-visible {
@@ -492,7 +485,7 @@ tbody th {
 .tray button.primary:disabled {
   color: #a9c4b8;
   background: none;
-  border-color: #3b7a60;
+  border-color: var(--felt-line);
 }
 
 .tray button.write {
@@ -574,7 +567,7 @@ tbody th {
   justify-content: space-between;
 }
 
-/* Must end within TUMBLE_MS in app.js */
+/* Must end within TUMBLE_MS in tray.js */
 .tumble {
   animation: tumble 0.55s var(--elapsed);
 }
@@ -645,22 +638,27 @@ tbody th {
   }
 
   .tray {
-    border: 2px solid #3b7a60;
+    border: 2px solid var(--felt-line);
     border-bottom: 0;
   }
 }
 
-/* Short phones */
-@media (max-height: 45rem) and (orientation: portrait) {
+/* Small phones, upright or on their side */
+@media (max-height: 45rem) and (orientation: portrait), (max-height: 32rem) and (orientation: landscape) {
   :root {
     --die-size: 2.75rem;
-    --row: clamp(1.4rem, calc((100dvh - 15.8rem) / 17), 2.25rem);
   }
 
   .tab {
     display: flex;
     gap: 0.5rem;
     justify-content: space-between;
+  }
+}
+
+@media (max-height: 45rem) and (orientation: portrait) {
+  :root {
+    --row: clamp(1.4rem, calc((100dvh - 15.8rem) / 17), 2.25rem);
   }
 
   .sheets {
@@ -671,13 +669,11 @@ tbody th {
     gap: 0.35rem;
     padding-top: 0.35rem;
   }
-
 }
 
-/* Phones on their side: dice next to the sheet */
+/* On their side: dice next to the sheet */
 @media (max-height: 32rem) and (orientation: landscape) {
   :root {
-    --die-size: 2.75rem;
     --row: 1.75rem;
   }
 
@@ -692,12 +688,6 @@ tbody th {
     width: 100%;
   }
 
-  .tab {
-    display: flex;
-    gap: 0.5rem;
-    justify-content: space-between;
-  }
-
   .sheet:not(.front) {
     display: none;
   }
@@ -707,7 +697,7 @@ tbody th {
     bottom: auto;
     width: calc(100% - 8px);
     margin-top: 8px;
-    border: 2px solid #3b7a60;
+    border: 2px solid var(--felt-line);
   }
 
   .status {
@@ -717,7 +707,6 @@ tbody th {
   .dice {
     gap: 0.5rem;
   }
-
 
   .actions {
     flex-direction: column;

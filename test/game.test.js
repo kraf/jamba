@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../game.js'
+import * as G from '../src/game.js'
 
 const {ROWS, COLS} = G
 const row = name => ROWS.indexOf(name)
@@ -56,7 +56,7 @@ test('a call locks the turn to that cell', () => {
   let g = G.call(withDice(game(), [2, 3, 4, 5, 5]), row('straight'))
   assert.equal(G.canWrite(g, 'free', 0), false)
   assert.equal(G.call(g, row('poker')), g)
-  g = G.roll(g, [0, 1, 2, 3], () => 0.99)
+  g = G.roll([0, 1, 2, 3].reduce(G.hold, g), () => 0.99)
   g = G.write(g, 'call', row('straight'))
   assert.equal(g.players[0].cells.call[row('straight')], 40)
   assert.equal(g.turn, 1)
@@ -76,13 +76,21 @@ test('must call when only the call column is open', () => {
 })
 
 test('roll keeps held dice, needs one free die and stops after three', () => {
-  let g = withDice(game(), [6, 6, 2, 6, 1])
-  assert.equal(G.roll(g, [0, 1, 2, 3, 4]), g)
-  g = G.roll(g, [0, 1, 3], () => 0)
+  let g = [0, 1, 2, 3, 4].reduce(G.hold, withDice(game(), [6, 6, 2, 6, 1]))
+  assert.equal(G.roll(g), g)
+  g = G.roll([2, 4].reduce(G.hold, g), () => 0)
   assert.deepEqual(g.dice, [6, 6, 1, 6, 1])
-  g = G.roll(g, [0, 1, 3], () => 0)
+  assert.deepEqual(g.held, [0, 1, 3])
+  g = G.roll(g, () => 0)
   assert.equal(g.rolls, 3)
   assert.equal(G.roll(g), g)
+  assert.equal(G.hold(g, 2), g)
+  assert.deepEqual(G.write(g, 'free', 0).held, [])
+})
+
+test('dice can only be held between rolls', () => {
+  assert.equal(G.canHold(game()), false)
+  assert.equal(G.canHold(withDice(game(2, ['call']), [1, 1, 1, 1, 1])), false)
 })
 
 test('a skipped player catches up after returning', () => {
@@ -103,7 +111,7 @@ for (const n of [1, 2, 3, 6, 10]) {
     while (!g.over) {
       assert.ok(G.isGame(JSON.parse(JSON.stringify(g))))
       if (!g.rolls || (G.canRoll(g) && Math.random() < 0.6)) {
-        g = G.roll(g, [0, 1, 2, 3, 4].filter(() => Math.random() < 0.4))
+        g = G.roll([0, 1, 2, 3].filter(() => Math.random() < 0.4).reduce(G.hold, {...g, held: []}))
         continue
       }
       const open = g.cols.flatMap(c => ROWS.map((_, r) => [c, r])).filter(([c, r]) => G.canWrite(g, c, r))
@@ -116,6 +124,7 @@ for (const n of [1, 2, 3, 6, 10]) {
       }
     }
     assert.equal(turns, n * 52)
+    assert.equal(g.turns, turns)
   })
 }
 
@@ -127,20 +136,23 @@ test('isNewer orders by game, then by move', () => {
 })
 
 test('isGame rejects malformed state', () => {
-  for (const bad of [null, 1, {}, {...game(), turn: 9}, {...game(), rolls: 1}, {...game(), players: []}])
-    assert.equal(!!G.isGame(bad), false)
-})
-
-test('turnKey stays the same within a turn and changes with every write', () => {
-  let g = game(2, ['free'])
-  const seen = new Set()
-  while (!g.over) {
-    const key = G.turnKey(g)
-    assert.equal(seen.has(key), false)
-    seen.add(key)
-    g = G.roll(G.roll(g), [0])
-    assert.equal(G.turnKey(g), key)
-    g = G.write(g, 'free', g.players[g.turn].cells.free.indexOf(null))
-  }
-  assert.equal(seen.size, 26)
+  const rolled = withDice(game(), [1, 2, 3, 4, 5])
+  assert.equal(G.isGame(rolled), true)
+  const bad = [
+    null,
+    1,
+    {},
+    {...game(), turn: 9},
+    {...game(), rolls: 1},
+    {...game(), players: []},
+    {...game(), cols: ['down', 'down']},
+    {...game(), held: undefined},
+    {...game(), held: [0]},
+    {...rolled, held: [5]},
+    {...rolled, held: [1, 1]},
+    {...rolled, dice: 'abcde'},
+    {...rolled, last: {player: 0, row: 0, col: 'nope', value: 1}},
+    game(11)
+  ]
+  for (const g of bad) assert.equal(G.isGame(g), false, JSON.stringify(g))
 })
