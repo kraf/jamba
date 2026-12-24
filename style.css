@@ -50,7 +50,7 @@
   --pencil: #b3122b;
   --ink: #18231d;
   --die-size: 3rem;
-  --row: clamp(1.75rem, calc((100dvh - 19.4rem) / 17), 2.25rem);
+  --row: clamp(1.75rem, calc((100dvh - 17.75rem) / 17), 2.25rem);
 }
 
 * {
@@ -513,10 +513,6 @@ tbody th {
 .tray .die {
   min-height: 0;
   padding: 0;
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  color: #fff;
   background: none;
   border: 0;
   border-radius: 9px;
@@ -537,21 +533,8 @@ tbody th {
   background: #1b4634;
 }
 
-.number {
-  min-height: 1.5rem;
-  font-size: 1.375rem;
-  line-height: 1.5rem;
-  font-variant-numeric: tabular-nums;
-}
-
 .die[aria-pressed='true'] .face {
   box-shadow: 0 0 0 3px var(--felt), 0 0 0 6px var(--mark);
-}
-
-.die[aria-pressed='true'] .number {
-  padding-top: 3px;
-  margin-bottom: -3px;
-  color: var(--mark);
 }
 
 .pip {
@@ -590,23 +573,59 @@ tbody th {
   justify-content: space-between;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .tumble {
-    animation: tumble 0.4s cubic-bezier(0.2, 0.8, 0.3, 1);
+/* Must end within TUMBLE_MS in app.js */
+.tumble {
+  animation: tumble 0.55s var(--elapsed);
+}
+
+.tumble .pip {
+  animation: settle 0.55s var(--elapsed);
+}
+
+.die:nth-child(even) .face.tumble,
+.die:nth-child(even) .face.tumble .pip {
+  animation-duration: 0.68s;
+}
+
+@keyframes tumble {
+  0% {
+    transform: translateY(0.4rem) rotate(-540deg) scale(0.7);
   }
-  .die:nth-child(even) .tumble {
-    animation-duration: 0.52s;
+  55% {
+    transform: translateY(-1.1rem) rotate(-120deg) scale(1.08);
+    animation-timing-function: ease-in;
   }
-  @keyframes tumble {
-    from {
-      transform: translateY(-1.5rem) rotate(-200deg);
-    }
+  80% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  90% {
+    transform: translateY(-0.2rem) rotate(5deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes settle {
+  0%,
+  40% {
+    opacity: 0;
+  }
+  75% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face.tumble {
+    animation-name: none;
   }
 }
 
 @media (min-width: 60rem) {
   :root {
-    --row: clamp(1.75rem, calc((100dvh - 22.9rem) / 17), 2.25rem);
+    --row: clamp(1.75rem, calc((100dvh - 21.25rem) / 17), 2.25rem);
   }
 
   .sheets {
@@ -633,8 +652,8 @@ tbody th {
 /* Short phones */
 @media (max-height: 45rem) and (orientation: portrait) {
   :root {
-    --die-size: 2.5rem;
-    --row: clamp(1.4rem, calc((100dvh - 17.1rem) / 17), 2.25rem);
+    --die-size: 2.75rem;
+    --row: clamp(1.4rem, calc((100dvh - 15.8rem) / 17), 2.25rem);
   }
 
   .tab {
@@ -657,7 +676,7 @@ tbody th {
 /* Phones on their side: dice next to the sheet */
 @media (max-height: 32rem) and (orientation: landscape) {
   :root {
-    --die-size: 2.5rem;
+    --die-size: 2.75rem;
     --row: 1.75rem;
   }
 

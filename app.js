@@ -10,6 +10,7 @@ const COL_HELP = {
 }
 const PIPS = [[], [5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]]
 const SKIP_AFTER_MS = 15_000
+const TUMBLE_MS = 700
 const STALE_AFTER_MS = 20_000
 const LOCAL = 'local'
 const canShare = !!navigator.share && matchMedia('(pointer: coarse)').matches
@@ -43,7 +44,7 @@ let problem = null
 let held = new Set()
 let picked = null
 let viewed = null
-let tumbling = false
+let tumble = {at: 0, dice: []}
 let shownTurn = null
 let otherTab = false
 let hints = store.get('jamba:hints') ?? true
@@ -82,11 +83,16 @@ function adopt(incoming) {
   if (!G.isGame(incoming)) return
   if (G.isNewer(game, incoming)) return net.publish(game)
   const turnMoved = !game || game.id !== incoming.id || game.turn !== incoming.turn || !incoming.rolls
-  tumbling = !!incoming.rolls && (game?.seq !== incoming.seq || game?.id !== incoming.id)
+  const isRoll = incoming.rolls > 0 && (game?.id !== incoming.id || game.turn !== incoming.turn || game.rolls !== incoming.rolls)
+  if (isRoll) startTumble(incoming.dice.map((d, i) => i).filter(i => incoming.rolls === 1 || game?.dice?.[i] !== incoming.dice[i]))
   game = incoming
   if (turnMoved) resetTurn()
   store.set(storageKey, game)
   render()
+}
+
+function startTumble(dice) {
+  tumble = {at: performance.now(), dice}
 }
 
 function resetTurn() {
@@ -101,7 +107,7 @@ function commit(next) {
     const online = net.online()
     next = {...next, players: next.players.map((p, i) => (p.out && i !== game.turn && online.has(p.id) ? {...p, out: false} : p))}
   }
-  tumbling = next.rolls > game.rolls
+  if (next.rolls > game.rolls) startTumble([0, 1, 2, 3, 4].filter(i => !game.rolls || !held.has(i)))
   if (!next.rolls) resetTurn()
   game = {...next, seq: game.seq + 1}
   picked = null
@@ -383,6 +389,8 @@ function cell(p, index, col, row, playable) {
 
 function die(value, i, canHold) {
   const isHeld = held.has(i)
+  const elapsed = performance.now() - tumble.at
+  const isTumbling = value && elapsed < TUMBLE_MS && tumble.dice.includes(i)
   return h(
     'button',
     {
@@ -394,12 +402,15 @@ function die(value, i, canHold) {
       disabled: !canHold,
       onclick: () => {
         if (!held.delete(i)) held.add(i)
-        tumbling = false
         render()
       }
     },
-    h('span', {class: `face${tumbling && !isHeld ? ' tumble' : ''}`}, PIPS[value ?? 0].map(cell => h('i', {class: `pip p${cell}`}))),
-    h('span', {class: 'number'}, value ? String(value) : '')
+    // The negative delay lets the animation carry on when the page redraws halfway.
+    h(
+      'span',
+      {class: `face${isTumbling ? ' tumble' : ''}`, style: isTumbling && `--elapsed: ${-Math.round(elapsed)}ms`},
+      PIPS[value ?? 0].map(cell => h('i', {class: `pip p${cell}`}))
+    )
   )
 }
 
@@ -500,7 +511,6 @@ function render() {
   if (game) table()
   else if (isLocal) localSetup()
   else lobby()
-  tumbling = false
   const turn = game && `${game.id}:${game.turn}:${game.over}`
   if (turn && turn !== shownTurn) {
     app.querySelector('.tab.active')?.scrollIntoView({block: 'nearest', inline: 'nearest'})
