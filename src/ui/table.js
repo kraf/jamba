@@ -1,3 +1,4 @@
+import {confirmLeave} from '../leave.js'
 import * as G from '../game.js'
 import {settings} from '../store.js'
 import {classes, h, mount} from './dom.js'
@@ -38,13 +39,6 @@ export function table({session, redraw}) {
   )
   if (isNewTurn) document.querySelector('.tab.active')?.scrollIntoView({block: 'nearest', inline: 'nearest'})
 }
-
-const confirmLeave = ({isLocal}) =>
-  confirm(
-    isLocal
-      ? 'Leave the game? It stays saved on this device.'
-      : 'Leave the game? The others can continue without you. Open the same link to come back.'
-  )
 
 const tabs = ({session, front, update}) =>
   h(

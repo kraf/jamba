@@ -1,3 +1,4 @@
+import {guardBackButton} from './leave.js'
 import {watchOtherTab} from './other-tab.js'
 import {createSession} from './session.js'
 import {forgetOldGames, settings} from './store.js'
@@ -38,8 +39,13 @@ function showHome(code, problem) {
 }
 
 function playLocally() {
-  const redraw = () => (session.game ? table({session, redraw}) : localSetup({session, redraw}))
+  const redraw = () => {
+    if (session.game) table({session, redraw})
+    else localSetup({session, redraw})
+    guardBack()
+  }
   const session = createSession({room: 'local', onChange: redraw})
+  const guardBack = guardBackButton(session)
   redraw()
 }
 
@@ -55,14 +61,17 @@ async function playOnline(code) {
   }
 
   let session = null
+  let guardBack = null
   const redraw = () => {
     if (!session) return
     if (session.game) table({session, redraw})
     else lobby({session, code, inOtherTab: inOtherTab(), redraw})
     noticeTurn(session)
+    guardBack()
   }
   const inOtherTab = watchOtherTab(code, redraw)
   session = createSession({room: code, net, onChange: redraw})
+  guardBack = guardBackButton(session)
   redraw()
   stayConnected(net)
 }
