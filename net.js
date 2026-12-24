@@ -1,17 +1,24 @@
 import {joinRoom} from './vendor/trystero.js'
-import {MAX_PLAYERS, isGame} from './game.js'
+import {MAX_PLAYERS, isGame} from './game.js?v=4'
 
 const APP_ID = 'kraf.github.io/jamba'
+
+const isHeld = h =>
+  h === null ||
+  (typeof h?.turn === 'string' && Array.isArray(h.dice) && h.dice.length <= 5 && h.dice.every(i => [0, 1, 2, 3, 4].includes(i)))
 
 export async function connect(code, name, {onChange, onGame, onProblem}) {
   const room = joinRoom({appId: APP_ID, maxUsers: MAX_PLAYERS}, code)
   const profile = room.makeUserState('profile', {name: ''}, {
     validate: p => typeof p?.name === 'string' && p.name.length <= 20
   })
+  // Kept apart from the game so that its format stays the same for players on another version.
+  const keptDice = room.makeUserState('held', null, {validate: isHeld})
   const shared = room.makeState('game', null, {validate: isGame})
 
   profile.set({name})
   profile.onChange(onChange)
+  keptDice.onChange(onChange)
   shared.onChange(g => g && onGame(g))
   room.onUserJoin(() => {
     onProblem(null)
@@ -48,6 +55,8 @@ export async function connect(code, name, {onChange, onGame, onProblem}) {
         return false
       }
     },
+    heldBy: id => keptDice.get(id),
+    shareHeld: h => keptDice.set(h).catch(console.error),
     publish: g => shared.set(g).catch(console.error)
   }
 }

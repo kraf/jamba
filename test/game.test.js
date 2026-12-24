@@ -130,3 +130,17 @@ test('isGame rejects malformed state', () => {
   for (const bad of [null, 1, {}, {...game(), turn: 9}, {...game(), rolls: 1}, {...game(), players: []}])
     assert.equal(!!G.isGame(bad), false)
 })
+
+test('turnKey stays the same within a turn and changes with every write', () => {
+  let g = game(2, ['free'])
+  const seen = new Set()
+  while (!g.over) {
+    const key = G.turnKey(g)
+    assert.equal(seen.has(key), false)
+    seen.add(key)
+    g = G.roll(G.roll(g), [0])
+    assert.equal(G.turnKey(g), key)
+    g = G.write(g, 'free', g.players[g.turn].cells.free.indexOf(null))
+  }
+  assert.equal(seen.size, 26)
+})

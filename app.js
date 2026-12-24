@@ -1,4 +1,4 @@
-import * as G from './game.js'
+import * as G from './game.js?v=4'
 
 const {ROWS, COLS} = G
 const COL_LABEL = {down: '↓ Down', up: '↑ Up', free: '↕ Free', call: 'Call'}
@@ -84,11 +84,31 @@ function adopt(incoming) {
   if (G.isNewer(game, incoming)) return net.publish(game)
   const turnMoved = !game || game.id !== incoming.id || game.turn !== incoming.turn || !incoming.rolls
   const isRoll = incoming.rolls > 0 && (game?.id !== incoming.id || game.turn !== incoming.turn || game.rolls !== incoming.rolls)
-  if (isRoll) startTumble(incoming.dice.map((d, i) => i).filter(i => incoming.rolls === 1 || game?.dice?.[i] !== incoming.dice[i]))
+  if (isRoll) {
+    const kept = theirHeld(incoming)
+    startTumble([0, 1, 2, 3, 4].filter(i => incoming.rolls === 1 || game?.dice?.[i] !== incoming.dice[i] || (kept && !kept.has(i))))
+  }
   game = incoming
   if (turnMoved) resetTurn()
   store.set(storageKey, game)
   render()
+}
+
+// Null when the player hasn't shared anything this turn, as on an older version.
+function theirHeld(g) {
+  const shared = net?.heldBy(G.current(g).id)
+  return shared?.turn === G.turnKey(g) ? new Set(shared.dice) : null
+}
+
+function shareHeld() {
+  const shared = {turn: G.turnKey(game), dice: [...held]}
+  store.set('jamba:held', shared)
+  net?.shareHeld(shared)
+}
+
+function restoreHeld() {
+  const shared = store.get('jamba:held')
+  if (game.rolls && shared?.turn === G.turnKey(game)) held = new Set(shared.dice)
 }
 
 function startTumble(dice) {
@@ -111,6 +131,7 @@ function commit(next) {
   if (!next.rolls) resetTurn()
   game = {...next, seq: game.seq + 1}
   picked = null
+  if (game.rolls) shareHeld()
   store.set(storageKey, game)
   render()
   net?.publish(game)
@@ -387,8 +408,7 @@ function cell(p, index, col, row, playable) {
   )
 }
 
-function die(value, i, canHold) {
-  const isHeld = held.has(i)
+function die(value, i, canHold, isHeld) {
   const elapsed = performance.now() - tumble.at
   const isTumbling = value && elapsed < TUMBLE_MS && tumble.dice.includes(i)
   return h(
@@ -402,6 +422,7 @@ function die(value, i, canHold) {
       disabled: !canHold,
       onclick: () => {
         if (!held.delete(i)) held.add(i)
+        shareHeld()
         render()
       }
     },
@@ -434,6 +455,7 @@ function status() {
 function tray(mine) {
   if (game.over) return results()
   const active = isMyTurn() && !isCutOff()
+  const kept = isMyTurn() ? held : (theirHeld(game) ?? new Set())
   const actions = []
 
   if (active) {
@@ -471,7 +493,7 @@ function tray(mine) {
     h(
       'div',
       {class: 'dice'},
-      Array.from({length: 5}, (_, i) => die(game.dice?.[i], i, active && game.rolls > 0 && game.rolls < 3 && !G.mustCall(game)))
+      Array.from({length: 5}, (_, i) => die(game.dice?.[i], i, active && game.rolls > 0 && game.rolls < 3 && !G.mustCall(game), kept.has(i)))
     ),
     h('div', {class: 'actions'}, actions)
   )
@@ -554,7 +576,7 @@ async function enter() {
   let ready = false
   const whenReady = fn => (...args) => (ready ? fn(...args) : early.push(() => fn(...args)))
   try {
-    const {connect} = await import('./net.js')
+    const {connect} = await import('./net.js?v=4')
     net = await connect(code, store.get('jamba:name'), {
       onChange: whenReady(() => render()),
       onGame: whenReady(adopt),
@@ -570,13 +592,17 @@ async function enter() {
   ready = true
   early.forEach(fn => fn())
   if (game) net.publish(game)
+  if (held.size) shareHeld()
   render()
   keepAwake()
   document.addEventListener('visibilitychange', onVisibility)
 }
 
 const saved = store.get(storageKey)
-if (G.isGame(saved)) game = saved
+if (G.isGame(saved)) {
+  game = saved
+  restoreHeld()
+}
 
 if (isLocal) {
   if (game?.over) game = null

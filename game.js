@@ -65,6 +65,9 @@ export function newGame(players, cols, id) {
 }
 
 export const current = g => g.players[g.turn]
+
+export const turnKey = g =>
+  [g.id, g.turn, sum(g.players.map(p => Object.values(p.cells).flat().filter(c => c !== null).length))].join(':')
 const isFull = p => Object.values(p.cells).every(c => !c.includes(null))
 
 export function canWrite(g, col, row) {
