@@ -1,0 +1,43 @@
+import {joinRoom} from './vendor/trystero.js'
+import {MAX_PLAYERS, isGame} from './game.js'
+
+const APP_ID = 'kraf.github.io/jamba'
+
+export async function connect(code, name, {onChange, onGame, onProblem}) {
+  const room = joinRoom({appId: APP_ID, maxUsers: MAX_PLAYERS}, code)
+  const profile = room.makeUserState('profile', {name: ''}, {
+    validate: p => typeof p?.name === 'string' && p.name.length <= 20
+  })
+  const shared = room.makeState('game', null, {validate: isGame})
+
+  profile.set({name})
+  profile.onChange(onChange)
+  shared.onChange(g => g && onGame(g))
+  room.onUserJoin(() => {
+    onProblem(null)
+    onChange()
+  })
+  room.onUserLeave(onChange)
+  room.onError(err => {
+    console.warn(err)
+    const alone = Object.keys(room.getUsers()).length === 0
+    if (err.code === 'room-full' && alone) onProblem('This room is full.')
+    if (err.code === 'relay-failed' && alone) onProblem('Can’t reach the servers that introduce players. Check your network.')
+    if (err.code === 'peer-connect-failed' && alone)
+      onProblem('A player found this room, but a firewall blocks the connection. Try another network, such as a phone hotspot.')
+  })
+
+  const {userId} = await room.getSelf()
+  return {
+    me: userId,
+    online: () => new Set([userId, ...Object.keys(room.getUsers())]),
+    people() {
+      const online = this.online()
+      return Object.entries(profile.getAll())
+        .filter(([id, p]) => online.has(id) && p.name)
+        .map(([id, p]) => ({id, name: p.name}))
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+    },
+    publish: g => shared.set(g).catch(console.error)
+  }
+}
