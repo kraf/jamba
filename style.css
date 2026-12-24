@@ -38,7 +38,10 @@
 
 :root {
   color-scheme: light;
-  --cloth: #c9253a;
+  --cloth: #1d4d39;
+  --felt: #0c271c;
+  --die: #dc2c42;
+  --mark: #ffd24a;
   --paper: #fcfdfb;
   --print: #1c6b4a;
   --print-faint: #cfe3d8;
@@ -46,7 +49,8 @@
   --pen: #22399b;
   --pencil: #b3122b;
   --ink: #18231d;
-  --row: clamp(1.75rem, calc((100dvh - 17.75rem) / 17), 2.25rem);
+  --die-size: 3rem;
+  --row: clamp(1.75rem, calc((100dvh - 19.4rem) / 17), 2.25rem);
 }
 
 * {
@@ -55,7 +59,7 @@
 }
 
 html {
-  background: #fff;
+  background: var(--cloth);
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
 }
@@ -65,8 +69,8 @@ body {
   font: 500 1.0625rem/1.4 Barlow, system-ui, sans-serif;
   color: var(--ink);
   background-image:
-    repeating-linear-gradient(0deg, rgb(201 37 58 / 0.5) 0 22px, transparent 22px 44px),
-    repeating-linear-gradient(90deg, rgb(201 37 58 / 0.5) 0 22px, transparent 22px 44px);
+    repeating-linear-gradient(0deg, rgb(5 26 18 / 0.45) 0 22px, transparent 22px 44px),
+    repeating-linear-gradient(90deg, rgb(5 26 18 / 0.45) 0 22px, transparent 22px 44px);
   background-attachment: fixed;
 }
 
@@ -144,7 +148,7 @@ button.primary:disabled {
   width: 100%;
   background: var(--paper);
   border-top: 10px solid var(--print);
-  box-shadow: 0 2px 0 #dfe7e2, 0 4px 0 #fff, 0 5px 0 #c8d3cc, 0 12px 22px rgb(80 0 12 / 0.3);
+  box-shadow: 0 2px 0 #dfe7e2, 0 4px 0 #fff, 0 5px 0 #c8d3cc, 0 12px 22px rgb(0 0 0 / 0.4);
 }
 
 #app > .pad {
@@ -275,13 +279,16 @@ fieldset {
 
 .tab[aria-pressed='true'] {
   background: var(--paper);
-  border-color: var(--print);
+  border-color: #fff;
 }
 
 .tab.active {
-  color: #fff;
-  background: var(--print);
-  border-color: var(--print);
+  background: var(--mark);
+  border-color: var(--mark);
+}
+
+.tab.active[aria-pressed='true'] {
+  background: var(--mark);
 }
 
 .tab-name {
@@ -339,6 +346,8 @@ table {
 }
 
 th {
+  padding-block: 0;
+  line-height: 1.2;
   font-weight: 600;
   color: var(--print);
   white-space: nowrap;
@@ -360,6 +369,7 @@ tr {
 
 td {
   padding: 0;
+  line-height: 1.2;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -405,6 +415,40 @@ tbody th {
   border-radius: 0;
 }
 
+.cell.plain {
+  background: none;
+}
+
+.cell.plain[aria-pressed='true'] {
+  background: var(--pen);
+}
+
+.called .cell.plain[aria-pressed='true'] {
+  background: none;
+}
+
+.hints {
+  position: relative;
+  width: 100%;
+  height: calc(var(--row) - 6px);
+  min-height: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  line-height: 1;
+  border: 1px solid #9cc4b0;
+  border-radius: 4px;
+}
+
+.hints::after {
+  content: '';
+  position: absolute;
+  inset: -10px -4px;
+}
+
+.hints[aria-pressed='true'] {
+  background: var(--print-faint);
+}
+
 .cell:focus-visible {
   outline-offset: -3px;
 }
@@ -429,8 +473,30 @@ tbody th {
   padding: 0.5rem 0.75rem max(0.6rem, env(safe-area-inset-bottom));
   display: grid;
   gap: 0.5rem;
+  color: #fff;
+  background: var(--felt);
+  border-top: 2px solid #3b7a60;
+}
+
+.tray :focus-visible {
+  outline-color: #fff;
+}
+
+.tray button.primary {
+  color: var(--print);
   background: var(--paper);
-  border-top: 2px solid var(--print);
+  border-color: var(--paper);
+}
+
+.tray button.primary:disabled {
+  color: #a9c4b8;
+  background: none;
+  border-color: #3b7a60;
+}
+
+.tray button.write {
+  background: #3f5ce0;
+  border-color: #3f5ce0;
 }
 
 .status {
@@ -444,25 +510,48 @@ tbody th {
   gap: 0.75rem;
 }
 
-.die {
-  width: 3rem;
-  height: 3rem;
+.tray .die {
   min-height: 0;
-  padding: 0.4rem;
+  padding: 0;
   display: grid;
-  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-  place-items: center;
-  background: var(--cloth);
+  justify-items: center;
+  gap: 2px;
+  color: #fff;
+  background: none;
   border: 0;
   border-radius: 9px;
 }
 
-.die.blank {
-  background: #ecd3d6;
+.face {
+  width: var(--die-size);
+  height: var(--die-size);
+  padding: 0.4rem;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  place-items: center;
+  background: var(--die);
+  border-radius: 9px;
 }
 
-.die[aria-pressed='true'] {
-  box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--pen);
+.blank .face {
+  background: #1b4634;
+}
+
+.number {
+  min-height: 1.5rem;
+  font-size: 1.375rem;
+  line-height: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.die[aria-pressed='true'] .face {
+  box-shadow: 0 0 0 3px var(--felt), 0 0 0 6px var(--mark);
+}
+
+.die[aria-pressed='true'] .number {
+  padding-top: 3px;
+  margin-bottom: -3px;
+  color: var(--mark);
 }
 
 .pip {
@@ -491,10 +580,6 @@ tbody th {
   padding-inline: 0.5rem;
 }
 
-.results h2 {
-  color: var(--print);
-}
-
 .results ol {
   padding: 0;
   list-style: none;
@@ -509,7 +594,7 @@ tbody th {
   .tumble {
     animation: tumble 0.4s cubic-bezier(0.2, 0.8, 0.3, 1);
   }
-  .tumble:nth-child(even) {
+  .die:nth-child(even) .tumble {
     animation-duration: 0.52s;
   }
   @keyframes tumble {
@@ -521,7 +606,7 @@ tbody th {
 
 @media (min-width: 60rem) {
   :root {
-    --row: clamp(1.75rem, calc((100dvh - 21.25rem) / 17), 2.25rem);
+    --row: clamp(1.75rem, calc((100dvh - 22.9rem) / 17), 2.25rem);
   }
 
   .sheets {
@@ -540,7 +625,7 @@ tbody th {
   }
 
   .tray {
-    border: 2px solid var(--print);
+    border: 2px solid #3b7a60;
     border-bottom: 0;
   }
 }
@@ -548,7 +633,8 @@ tbody th {
 /* Short phones */
 @media (max-height: 45rem) and (orientation: portrait) {
   :root {
-    --row: clamp(1.5rem, calc((100dvh - 15.8rem) / 17), 2.25rem);
+    --die-size: 2.5rem;
+    --row: clamp(1.4rem, calc((100dvh - 17.1rem) / 17), 2.25rem);
   }
 
   .tab {
@@ -566,15 +652,12 @@ tbody th {
     padding-top: 0.35rem;
   }
 
-  .die {
-    width: 2.75rem;
-    height: 2.75rem;
-  }
 }
 
 /* Phones on their side: dice next to the sheet */
 @media (max-height: 32rem) and (orientation: landscape) {
   :root {
+    --die-size: 2.5rem;
     --row: 1.75rem;
   }
 
@@ -604,7 +687,7 @@ tbody th {
     bottom: auto;
     width: calc(100% - 8px);
     margin-top: 8px;
-    border: 2px solid var(--print);
+    border: 2px solid #3b7a60;
   }
 
   .status {
@@ -615,10 +698,6 @@ tbody th {
     gap: 0.5rem;
   }
 
-  .die {
-    width: 2.75rem;
-    height: 2.75rem;
-  }
 
   .actions {
     flex-direction: column;

@@ -46,6 +46,7 @@ let viewed = null
 let tumbling = false
 let shownTurn = null
 let otherTab = false
+let hints = store.get('jamba:hints') ?? true
 const offlineSince = new Map()
 
 function h(tag, props = {}, ...children) {
@@ -274,7 +275,7 @@ function table() {
 
   mount(
     tabs(front),
-    h('div', {class: 'sheets'}, shown.map(i => sheet(i, i === front))),
+    h('div', {class: 'sheets'}, shown.map(i => sheet(i, i === front, i === mine))),
     tray(mine)
   )
 }
@@ -305,7 +306,26 @@ const tabs = front =>
     h('a', {class: 'tab leave', href: '#'}, 'Leave')
   )
 
-function sheet(index, isFront) {
+const hintsToggle = () =>
+  h(
+    'button',
+    {
+      type: 'button',
+      class: 'hints',
+      'data-key': 'hints',
+      'aria-pressed': String(hints),
+      'aria-label': 'Show possible scores',
+      title: 'Show possible scores',
+      onclick: () => {
+        hints = !hints
+        store.set('jamba:hints', hints)
+        render()
+      }
+    },
+    hints ? 'Hints on' : 'Hints off'
+  )
+
+function sheet(index, isFront, isMine) {
   const p = game.players[index]
   const playable = index === game.turn && isMyTurn() && !isCutOff()
   const sums = Object.fromEntries(game.cols.map(c => [c, G.subtotals(p.cells[c])]))
@@ -324,7 +344,7 @@ function sheet(index, isFront) {
     h(
       'table',
       {},
-      h('thead', {}, h('tr', {}, h('td', {}), game.cols.map(c => h('th', {scope: 'col', title: COL_HELP[c]}, COL_LABEL[c])))),
+      h('thead', {}, h('tr', {}, h('td', {}, isMine && !game.over && hintsToggle()), game.cols.map(c => h('th', {scope: 'col', title: COL_HELP[c]}, COL_LABEL[c])))),
       h('tbody', {}, rows)
     )
   )
@@ -347,16 +367,16 @@ function cell(p, index, col, row, playable) {
       'button',
       {
         type: 'button',
-        class: 'cell',
+        class: `cell${hints ? '' : ' plain'}`,
         'data-key': `cell-${col}-${row}`,
         'aria-pressed': String(isPicked),
-        'aria-label': `${rowName(row)}, ${col} column, ${points} points`,
+        'aria-label': `${rowName(row)}, ${col} column${hints ? `, ${points} points` : ''}`,
         onclick: () => {
           if (!called) picked = isPicked ? null : {col, row}
           render()
         }
       },
-      String(points)
+      hints ? String(points) : ''
     )
   )
 }
@@ -367,7 +387,7 @@ function die(value, i, canHold) {
     'button',
     {
       type: 'button',
-      class: `die${value ? '' : ' blank'}${tumbling && !isHeld ? ' tumble' : ''}`,
+      class: `die${value ? '' : ' blank'}`,
       'data-key': `die-${i}`,
       'aria-pressed': String(isHeld),
       'aria-label': value ? `Die ${i + 1}: ${value}${isHeld ? ', kept' : ''}` : `Die ${i + 1}, not rolled`,
@@ -378,7 +398,8 @@ function die(value, i, canHold) {
         render()
       }
     },
-    PIPS[value ?? 0].map(cell => h('i', {class: `pip p${cell}`}))
+    h('span', {class: `face${tumbling && !isHeld ? ' tumble' : ''}`}, PIPS[value ?? 0].map(cell => h('i', {class: `pip p${cell}`}))),
+    h('span', {class: 'number'}, value ? String(value) : '')
   )
 }
 
@@ -418,7 +439,7 @@ function tray(mine) {
     if (picked)
       actions.push(
         button(
-          `Write ${G.score(ROWS[picked.row], game.dice)} in ${rowName(picked.row)}`,
+          `Write ${hints ? `${G.score(ROWS[picked.row], game.dice)} ` : ''}in ${rowName(picked.row)}`,
           () => commit(G.write(game, picked.col, picked.row)),
           {class: 'write', 'data-key': 'write'}
         )
