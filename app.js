@@ -10,7 +10,9 @@ const COL_HELP = {
 }
 const PIPS = [[], [5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]]
 const SKIP_AFTER_MS = 15_000
+const STALE_AFTER_MS = 20_000
 const LOCAL = 'local'
+const canShare = !!navigator.share && matchMedia('(pointer: coarse)').matches
 
 const rowName = r => (r > 5 ? ROWS[r][0].toUpperCase() + ROWS[r].slice(1) : `${ROWS[r]}s`)
 const app = document.getElementById('app')
@@ -42,6 +44,7 @@ let held = new Set()
 let picked = null
 let viewed = null
 let tumbling = false
+let shownTurn = null
 const offlineSince = new Map()
 
 function h(tag, props = {}, ...children) {
@@ -186,6 +189,7 @@ const columnPicker = () =>
           onchange: e => {
             if (e.target.checked) columns.add(c)
             else columns.delete(c)
+            store.set('jamba:columns', [...columns])
             render()
           }
         }),
@@ -194,7 +198,7 @@ const columnPicker = () =>
     ),
     h('p', {class: 'aside'}, columns.size ? `${columns.size * 13} turns each. Fewer columns make a shorter game.` : 'Pick at least one column.')
   )
-const columns = new Set(COLS)
+const columns = new Set(store.get('jamba:columns') ?? COLS)
 const chosenColumns = () => COLS.filter(c => columns.has(c))
 
 function lobby() {
@@ -208,8 +212,9 @@ function lobby() {
       problem && h('p', {class: 'problem'}, problem),
       h('p', {}, enough ? 'Anyone here can start the game.' : 'Only you are here. Send the link and keep this page open.'),
       h('ul', {class: 'people'}, people.map(p => h('li', {}, p.name, p.id === net.me && ' (you)'))),
-      button('Copy invite link', async e => {
+      button(canShare ? 'Send invite link' : 'Copy invite link', async e => {
         const target = e.currentTarget
+        if (canShare) return navigator.share({title: 'Jamba', url: location.href}).catch(() => {})
         try {
           await navigator.clipboard.writeText(location.href)
           target.textContent = 'Invite link copied'
@@ -472,13 +477,29 @@ function render() {
   else if (isLocal) localSetup()
   else lobby()
   tumbling = false
+  const turn = game && `${game.id}:${game.turn}:${game.over}`
+  if (turn && turn !== shownTurn) {
+    app.querySelector('.tab.active')?.scrollIntoView({block: 'nearest', inline: 'nearest'})
+    if (net && isMyTurn() && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(80)
+    shownTurn = turn
+  }
   document.title = game && net && isMyTurn() ? 'Your turn – Jamba' : 'Jamba'
 }
 
 // --- Start
 
-async function keepAwake() {
-  if (document.visibilityState === 'visible') await navigator.wakeLock?.request('screen').catch(() => {})
+const keepAwake = () => navigator.wakeLock?.request('screen').catch(() => {})
+
+// Phones drop connections in the background. Reloading rejoins the room and keeps the game.
+let hiddenAt = null
+async function onVisibility() {
+  if (document.visibilityState === 'hidden') {
+    hiddenAt = Date.now()
+    return
+  }
+  keepAwake()
+  const away = hiddenAt === null ? 0 : Date.now() - hiddenAt
+  if (away > STALE_AFTER_MS && !(await net.healthy()) && document.visibilityState === 'visible') location.reload()
 }
 
 async function enter() {
@@ -505,7 +526,7 @@ async function enter() {
   if (game) net.publish(game)
   render()
   keepAwake()
-  document.addEventListener('visibilitychange', keepAwake)
+  document.addEventListener('visibilitychange', onVisibility)
 }
 
 const saved = store.get(storageKey)

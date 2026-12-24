@@ -38,6 +38,16 @@ export async function connect(code, name, {onChange, onGame, onProblem}) {
         .map(([id, p]) => ({id, name: p.name}))
         .sort((a, b) => (a.id < b.id ? -1 : 1))
     },
+    async healthy() {
+      const users = Object.keys(room.getUsers())
+      const timeout = new Promise((_, reject) => setTimeout(reject, 4000))
+      try {
+        await Promise.race([Promise.all(users.map(id => room.ping(id))), timeout])
+        return users.length > 0
+      } catch {
+        return false
+      }
+    },
     publish: g => shared.set(g).catch(console.error)
   }
 }

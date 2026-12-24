@@ -6,6 +6,8 @@ Jamb (Yamb), the Balkan dice game, in the browser for two to ten players. Inspir
 
 Create a room, send the link, start. "Play on one device" works without a connection between players.
 
+It runs in mobile browsers, and "Add to Home Screen" installs it like an app. Phones drop the connection when the screen locks or you switch apps. The game rejoins the room when you return.
+
 ## Rules
 
 On your turn, roll five dice up to three times. Keep any dice you like between rolls, then write the result in one empty cell. A row that doesn't match scores 0. The game ends when all sheets are full. The highest total wins.

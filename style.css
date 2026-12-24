@@ -56,6 +56,8 @@
 
 html {
   background: #fff;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -73,6 +75,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 .sr-only {
@@ -110,6 +113,9 @@ button {
   min-height: 2.875rem;
   cursor: pointer;
   touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button.primary {
@@ -536,5 +542,90 @@ tbody th {
   .tray {
     border: 2px solid var(--print);
     border-bottom: 0;
+  }
+}
+
+/* Short phones */
+@media (max-height: 45rem) and (orientation: portrait) {
+  :root {
+    --row: clamp(1.5rem, calc((100dvh - 15.8rem) / 17), 2.25rem);
+  }
+
+  .tab {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: space-between;
+  }
+
+  .sheets {
+    padding-block: 6px 10px;
+  }
+
+  .tray {
+    gap: 0.35rem;
+    padding-top: 0.35rem;
+  }
+
+  .die {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+/* Phones on their side: dice next to the sheet */
+@media (max-height: 32rem) and (orientation: landscape) {
+  :root {
+    --row: 1.75rem;
+  }
+
+  #app:has(.tray) {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 1fr) minmax(17rem, 40%);
+    align-items: start;
+  }
+
+  .tabs {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .tab {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: space-between;
+  }
+
+  .sheet:not(.front) {
+    display: none;
+  }
+
+  .tray {
+    top: 8px;
+    bottom: auto;
+    width: calc(100% - 8px);
+    margin-top: 8px;
+    border: 2px solid var(--print);
+  }
+
+  .status {
+    min-height: 2.8em;
+  }
+
+  .dice {
+    gap: 0.5rem;
+  }
+
+  .die {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .actions {
+    flex-direction: column;
+    min-height: 6.25rem;
+  }
+
+  .actions button {
+    flex: none;
   }
 }
