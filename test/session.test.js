@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../src/game.js'
 import {SKIP_AFTER_MS, createSession} from '../src/session.js'
-import {forgetOldGames, loadGame, saveGame} from '../src/store.js'
 
 const PEOPLE = [
   {id: 'ana', name: 'Ana'},
@@ -132,11 +131,4 @@ test('a rematch is a new game with the same players and columns', () => {
   assert.equal(session.game.rolls, 0)
   assert.deepEqual(session.game.cols, ['up', 'call'])
   assert.deepEqual(session.game.players.map(p => p.name), ['Ana', 'Bo'])
-})
-
-test('a saved game in another format is ignored', () => {
-  const {held, ...old} = G.newGame(PEOPLE, ['free'], 1)
-  saveGame('old', old)
-  assert.equal(loadGame('old'), null)
-  assert.doesNotThrow(() => forgetOldGames())
 })

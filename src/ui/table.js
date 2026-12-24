@@ -10,15 +10,17 @@ const view = {turn: null, roll: null, seat: null, picked: null, hints: settings.
 function refreshView(game) {
   const turn = `${game.id}:${game.turns}`
   const roll = `${turn}:${game.rolls}`
-  if (turn !== view.turn) view.seat = null
+  const isNewTurn = turn !== view.turn
+  if (isNewTurn) view.seat = null
   if (roll !== view.roll) view.picked = null
   if (game.called !== null) view.picked = {col: 'call', row: game.called}
   Object.assign(view, {turn, roll})
+  return isNewTurn
 }
 
 export function table({session, redraw}) {
   const {game} = session
-  refreshView(game)
+  const isNewTurn = refreshView(game)
   const update = changes => {
     Object.assign(view, changes)
     redraw()
@@ -34,6 +36,7 @@ export function table({session, redraw}) {
     h('div', {class: 'sheets'}, seats.map(seat => sheet({session, seat, isFront: seat === front, isMine: seat === mine, update}))),
     tray({session, view})
   )
+  if (isNewTurn) document.querySelector('.tab.active')?.scrollIntoView({block: 'nearest', inline: 'nearest'})
 }
 
 const tabs = ({session, front, update}) =>

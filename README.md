@@ -43,6 +43,16 @@ There is no game server. [Trystero](https://github.com/dmotz/trystero) finds the
 
 No build step.
 
+| File | Job |
+| --- | --- |
+| `src/game.js` | The rules. Every move takes a game and returns a new one. |
+| `src/session.js` | Owns the current game, applies moves and keeps it in step with the other players. |
+| `src/net.js` | The connection to the other players. |
+| `src/store.js` | What the browser remembers. |
+| `src/ui/` | Draws the session and passes on clicks. |
+
+When you publish a change, raise every `?v=` in `index.html`. If the format of a game changes, also raise the number in `APP_ID` in `net.js`.
+
 ```sh
 npm start   # http://localhost:8000
 npm test

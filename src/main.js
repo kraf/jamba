@@ -6,6 +6,15 @@ import {table} from './ui/table.js'
 
 const STALE_AFTER_MS = 20_000
 
+// Chat apps can add characters to the end of a link, and browsers escape them.
+function readRoute() {
+  try {
+    return decodeURIComponent(location.hash.slice(1))
+  } catch {
+    return location.hash.slice(1)
+  }
+}
+
 const toCode = text => text.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 function newCode() {
@@ -64,7 +73,6 @@ function noticeTurn({game, isMyTurn}) {
   const turn = game && `${game.id}:${game.turns}`
   if (turn === noticedTurn) return
   noticedTurn = turn
-  document.querySelector('.tab.active')?.scrollIntoView({block: 'nearest', inline: 'nearest'})
   if (isMyTurn() && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(80)
 }
 
@@ -84,7 +92,7 @@ function stayConnected(net) {
 }
 
 forgetOldGames()
-const route = location.hash.slice(1)
+const route = readRoute()
 if (route === 'local') playLocally()
 else if (toCode(route) && settings.get('name')) playOnline(toCode(route))
 else showHome(toCode(route))

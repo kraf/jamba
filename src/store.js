@@ -27,19 +27,18 @@ export const settings = {
 }
 
 export function loadGame(room) {
-  const game = read(GAME + room)
-  return isGame(game) ? game : null
+  const saved = read(GAME + room)
+  return isGame(saved?.game) ? saved.game : null
 }
 
-export const saveGame = (room, game) => write(GAME + room, game)
+export const saveGame = (room, game) => write(GAME + room, {savedAt: Date.now(), game})
 
-// A game's id is the time it started.
 export function forgetOldGames(now = Date.now()) {
   try {
     for (const key of Object.keys(localStorage)) {
       if (!key.startsWith(GAME)) continue
-      const game = read(key)
-      if (!isGame(game) || now - game.id > KEEP_GAMES_MS) localStorage.removeItem(key)
+      const saved = read(key)
+      if (!isGame(saved?.game) || now - saved.savedAt > KEEP_GAMES_MS) localStorage.removeItem(key)
     }
   } catch {}
 }
