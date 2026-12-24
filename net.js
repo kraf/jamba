@@ -24,7 +24,7 @@ export async function connect(code, name, {onChange, onGame, onProblem}) {
     if (err.code === 'room-full' && alone) onProblem('This room is full.')
     if (err.code === 'relay-failed' && alone) onProblem('Can’t reach the servers that introduce players. Check your network.')
     if (err.code === 'peer-connect-failed' && alone)
-      onProblem('A player found this room, but a firewall blocks the connection. Try another network, such as a phone hotspot.')
+      onProblem('Another player tried to connect, but it failed. If this message stays, turn off any VPN or try another network. Everyone needs to keep the page open in front.')
   })
 
   const {userId} = await room.getSelf()

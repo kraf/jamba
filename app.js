@@ -45,6 +45,7 @@ let picked = null
 let viewed = null
 let tumbling = false
 let shownTurn = null
+let otherTab = false
 const offlineSince = new Map()
 
 function h(tag, props = {}, ...children) {
@@ -209,7 +210,9 @@ function lobby() {
       'section',
       {class: 'pad'},
       h('h1', {}, `Room ${code}`),
-      problem && h('p', {class: 'problem'}, problem),
+      otherTab
+        ? h('p', {class: 'problem'}, 'This room is open in another tab of this browser. Both tabs are you, so they don’t count as two players.')
+        : problem && h('p', {class: 'problem'}, problem),
       h('p', {}, enough ? 'Anyone here can start the game.' : 'Only you are here. Send the link and keep this page open.'),
       h('ul', {class: 'people'}, people.map(p => h('li', {}, p.name, p.id === net.me && ' (you)'))),
       button(canShare ? 'Send invite link' : 'Copy invite link', async e => {
@@ -502,7 +505,19 @@ async function onVisibility() {
   if (away > STALE_AFTER_MS && !(await net.healthy()) && document.visibilityState === 'visible') location.reload()
 }
 
+function watchTabs() {
+  const channel = new BroadcastChannel(`jamba:${code}`)
+  channel.onmessage = ({data}) => {
+    otherTab = data !== 'bye'
+    if (data === 'hello') channel.postMessage('here')
+    if (net) render()
+  }
+  channel.postMessage('hello')
+  addEventListener('pagehide', () => channel.postMessage('bye'))
+}
+
 async function enter() {
+  watchTabs()
   mount(h('section', {class: 'pad'}, h('h1', {}, `Room ${code}`), h('p', {}, 'Connecting…')))
   const early = []
   let ready = false
