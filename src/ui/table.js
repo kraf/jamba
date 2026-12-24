@@ -39,6 +39,13 @@ export function table({session, redraw}) {
   if (isNewTurn) document.querySelector('.tab.active')?.scrollIntoView({block: 'nearest', inline: 'nearest'})
 }
 
+const confirmLeave = ({isLocal}) =>
+  confirm(
+    isLocal
+      ? 'Leave the game? It stays saved on this device.'
+      : 'Leave the game? The others can continue without you. Open the same link to come back.'
+  )
+
 const tabs = ({session, front, update}) =>
   h(
     'nav',
@@ -59,7 +66,7 @@ const tabs = ({session, front, update}) =>
         h('span', {class: 'tab-total'}, isOffline ? 'offline' : String(G.total(player)))
       )
     }),
-    h('a', {class: 'tab leave', href: '#'}, 'Leave')
+    h('a', {class: 'tab leave', href: '#', 'data-key': 'leave', onclick: event => confirmLeave(session) || event.preventDefault()}, 'Leave')
   )
 
 const hintsToggle = update =>
