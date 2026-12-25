@@ -1,5 +1,5 @@
-import {confirmLeave} from '../leave.js'
 import * as G from '../game.js'
+import {confirmLeave} from '../leave.js'
 import {settings} from '../store.js'
 import {classes, h, mount} from './dom.js'
 import {COLUMNS, rowLabel, rowName} from './labels.js'

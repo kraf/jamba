@@ -1,4 +1,5 @@
-export const confirmLeave = ({isLocal}) =>
+export const confirmLeave = ({game, isLocal}) =>
+  game.over ||
   confirm(
     isLocal
       ? 'Leave the game? It stays saved on this device.'

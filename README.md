@@ -49,7 +49,10 @@ No build step.
 | `src/session.js` | Owns the current game, applies moves and keeps it in step with the other players. |
 | `src/net.js` | The connection to the other players. |
 | `src/store.js` | What the browser remembers. |
+| `src/leave.js` | Asks before the Leave button or the back button ends a game. |
+| `src/other-tab.js` | Notices when the same room is open in two tabs. |
 | `src/ui/` | Draws the session and passes on clicks. |
+| `src/main.js` | Reads the address and connects the parts. |
 
 When you publish a change, raise every `?v=` in `index.html`. If the format of a game changes, also raise the number in `APP_ID` in `net.js`.
 
