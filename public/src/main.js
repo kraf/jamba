@@ -1,11 +1,10 @@
 import {guardBackButton} from './leave.js'
 import {watchOtherTab} from './other-tab.js'
-import {createSession} from './session.js'
-import {forgetOldGames, settings} from './store.js'
+import {isCode} from './protocol.js'
+import {localSession, onlineSession} from './session.js'
+import {identity, settings} from './store.js'
 import {connecting, home, lobby, localSetup} from './ui/start.js'
 import {table} from './ui/table.js'
-
-const STALE_AFTER_MS = 20_000
 
 // Chat apps can add characters to the end of a link, and browsers escape them.
 function readRoute() {
@@ -44,36 +43,24 @@ function playLocally() {
     else localSetup({session, redraw})
     guardBack()
   }
-  const session = createSession({room: 'local', onChange: redraw})
+  const session = localSession({onChange: redraw})
   const guardBack = guardBackButton(session)
   redraw()
 }
 
-async function playOnline(code) {
-  connecting(code)
-  let net
-  try {
-    const {connect} = await import('./net.js')
-    net = await connect(code, settings.get('name'))
-  } catch (error) {
-    console.error(error)
-    return showHome(code, 'Couldn’t open the room. Your browser may block direct connections (WebRTC).')
-  }
-
-  let session = null
-  let guardBack = null
+function playOnline(code) {
   const redraw = () => {
-    if (!session) return
+    if (!session.isReady()) return connecting(code, session.problem())
     if (session.game) table({session, redraw})
     else lobby({session, code, inOtherTab: inOtherTab(), redraw})
     noticeTurn(session)
     guardBack()
   }
-  const inOtherTab = watchOtherTab(code, redraw)
-  session = createSession({room: code, net, onChange: redraw})
-  guardBack = guardBackButton(session)
+  const inOtherTab = watchOtherTab(code, () => redraw())
+  const session = onlineSession({code, hello: {key: identity(), name: settings.get('name')}, onChange: () => redraw()})
+  const guardBack = guardBackButton(session)
   redraw()
-  stayConnected(net)
+  keepAwake()
 }
 
 let noticedTurn = null
@@ -85,23 +72,15 @@ function noticeTurn({game, isMyTurn}) {
   if (isMyTurn() && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(80)
 }
 
-// Phones drop connections in the background. Reloading rejoins the room and keeps the game.
-function stayConnected(net) {
-  const keepAwake = () => navigator.wakeLock?.request('screen').catch(() => {})
-  let hiddenAt = Infinity
-  keepAwake()
-  document.addEventListener('visibilitychange', async () => {
-    if (document.hidden) {
-      hiddenAt = Date.now()
-      return
-    }
-    keepAwake()
-    if (Date.now() - hiddenAt > STALE_AFTER_MS && !(await net.isAlive()) && !document.hidden) location.reload()
-  })
+function keepAwake() {
+  const lock = () => document.hidden || navigator.wakeLock?.request('screen').catch(() => {})
+  lock()
+  document.addEventListener('visibilitychange', lock)
 }
 
-forgetOldGames()
 const route = readRoute()
+const code = toCode(route)
 if (route === 'local') playLocally()
-else if (toCode(route) && settings.get('name')) playOnline(toCode(route))
-else showHome(toCode(route))
+else if (code && !isCode(code)) showHome('', 'This link has no valid room code. A code has six letters and digits.')
+else if (code && settings.get('name')) playOnline(code)
+else showHome(code)

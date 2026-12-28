@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../src/game.js'
+import * as G from '../public/src/game.js'
 
 const {ROWS, COLS} = G
 const row = name => ROWS.indexOf(name)
@@ -128,13 +128,6 @@ for (const n of [1, 2, 3, 6, 10]) {
   })
 }
 
-test('isNewer orders by game, then by move', () => {
-  assert.equal(G.isNewer({id: 1, seq: 0}, null), true)
-  assert.equal(G.isNewer(null, null), false)
-  assert.equal(G.isNewer({id: 2, seq: 0}, {id: 1, seq: 9}), true)
-  assert.equal(G.isNewer({id: 1, seq: 3}, {id: 1, seq: 3}), false)
-})
-
 test('isGame rejects malformed state', () => {
   const rolled = withDice(game(), [1, 2, 3, 4, 5])
   assert.equal(G.isGame(rolled), true)
@@ -155,4 +148,15 @@ test('isGame rejects malformed state', () => {
     game(11)
   ]
   for (const g of bad) assert.equal(G.isGame(g), false, JSON.stringify(g))
+})
+
+test('moves from outside are checked', () => {
+  const g = G.play(G.newGame([{id: 'a', name: 'A'}], ['free', 'call'], 1), 'roll', ['not a random source'])
+  assert.equal(g.rolls, 1)
+  for (const [move, args] of [
+    ['hold', [7]], ['hold', ['1']], ['hold', []], ['write', ['free', '0']], ['write', ['free', 13]], ['write', ['constructor', 0]],
+    ['write', ['length', 'x']], ['call', ['0']], ['call', [-1]], ['toString', []], ['constructor', []], ['skip', []], ['roll', null], [undefined, []]
+  ])
+    assert.equal(G.play(g, move, args), g, `${move} ${args}`)
+  assert.deepEqual(G.play(g, 'hold', [2]).held, [2])
 })

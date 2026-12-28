@@ -62,7 +62,8 @@ export function home({code, problem, onJoin, onCreate}) {
   )
 }
 
-export const connecting = code => mount(h('section', {class: 'pad'}, h('h1', {}, `Room ${code}`), h('p', {}, 'Connecting…')))
+export const connecting = (code, problem) =>
+  mount(h('section', {class: 'pad'}, h('h1', {}, `Room ${code}`), problem ? problemBox(problem) : h('p', {}, 'Connecting…')))
 
 const columnPicker = redraw =>
   h(
@@ -122,7 +123,7 @@ export function lobby({session, code, inOtherTab, redraw}) {
       h('ul', {class: 'people'}, people.map(p => h('li', {}, p.name, p.id === session.me && ' (you)'))),
       button(canShare ? 'Send invite link' : 'Copy invite link', invite, {'data-key': 'invite'}),
       columnPicker(redraw),
-      button('Start game', () => session.startOnline(chosenColumns()), {
+      button('Start game', () => session.start(chosenColumns()), {
         class: 'primary',
         'data-key': 'start',
         disabled: !enough || !columns.size

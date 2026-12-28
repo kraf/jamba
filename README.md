@@ -2,11 +2,11 @@
 
 Jamb (Yamb), the Balkan dice game, in the browser for two to ten players. Inspired by [Jambalaja on PlayToy](https://playtoy.tportal.hr/jambalaja/rules/122), which seats two.
 
-**Play: https://kraf.github.io/jamba/**
+**Play: https://jamba.kraftygames.workers.dev**
 
-Create a room, send the link, start. "Play on one device" works without a connection between players.
+Create a room, send the link, start. The room keeps the game for 30 days after the last move, so players don't have to be there at the same time. "Play on one device" needs no connection.
 
-It runs in mobile browsers, and "Add to Home Screen" installs it like an app. Phones drop the connection when the screen locks or you switch apps. The game rejoins the room when you return.
+It runs in mobile browsers, and "Add to Home Screen" installs it like an app. Phones drop the connection when the screen locks or you switch apps. It comes back when you return.
 
 ## Rules
 
@@ -33,36 +33,38 @@ PlayToy's optional fifth column, "Objava", is not implemented.
 
 ## How it works
 
-There is no game server. [Trystero](https://github.com/dmotz/trystero) finds the other players through public Nostr relays, then the browsers connect directly over WebRTC. Every player holds a copy of the game, so a refresh or a player leaving doesn't end it.
+The page is static. Each room is a [Durable Object](https://developers.cloudflare.com/durable-objects/) on Cloudflare: it holds the game, checks every move, rolls the dice and sends the result to everyone in the room. It sleeps between messages, so an idle room costs nothing.
 
-- Some networks (strict firewalls, some mobile carriers) block direct connections. Fixing that takes a TURN server, set through `turnConfig` in `net.js`.
-- Players in a room can see each other's IP addresses, as with any direct connection.
-- Each browser rolls its own dice, so a player with developer tools can cheat. Play with friends.
+A random key in the browser's storage proves who a player is. The others only see a hash of it. Clearing the storage loses the seat.
 
 ## Development
 
-No build step.
+No build step: the browser and the server load the files as they are.
 
 | File | Job |
 | --- | --- |
-| `src/game.js` | The rules. Every move takes a game and returns a new one. |
-| `src/session.js` | Owns the current game, applies moves and keeps it in step with the other players. |
-| `src/net.js` | The connection to the other players. |
-| `src/store.js` | What the browser remembers. |
-| `src/leave.js` | Asks before the Leave button or the back button ends a game. |
-| `src/other-tab.js` | Notices when the same room is open in two tabs. |
-| `src/ui/` | Draws the session and passes on clicks. |
-| `src/main.js` | Reads the address and connects the parts. |
-
-When you publish a change, raise every `?v=` in `index.html`. If the format of a game changes, also raise the number in `APP_ID` in `net.js`.
+| `public/src/game.js` | The rules, used by both sides. Every move takes a game and returns a new one. |
+| `public/src/session.js` | What the page knows about a game and what its player may do, online or on one device. |
+| `public/src/net.js` | The connection to the room. |
+| `public/src/store.js` | What the browser remembers. |
+| `public/src/leave.js` | Asks before the Leave button or the back button ends a game. |
+| `public/src/other-tab.js` | Notices when the same room is open in two tabs. |
+| `public/src/ui/` | Draws the session and passes on clicks. |
+| `public/src/main.js` | Reads the address and connects the parts. |
+| `server/room.js` | Who may do what in a room. |
+| `server/worker.js` | The Worker and the Durable Object: connections, storage, who is online. |
+| `cloudflare.config.ts`, `scripts/cloud.js` | The setup on Cloudflare. A new module of the server goes into `MODULES`. |
 
 ```sh
-npm start   # http://localhost:8000
+npm install
+npm start        # the game in Cloudflare's runtime, on http://localhost:8787
 npm test
+npm run e2e      # plays it in a browser, needs `npx playwright install chromium`
+npm run deploy   # needs `npx cf auth login` once
 ```
 
-`npm install && npm run vendor` rebuilds `vendor/trystero.js`.
+If the messages or the format of a game change, raise `PROTOCOL` in `public/src/protocol.js`. Open pages are then told to reload.
 
 ## License
 
-MIT. Bundled libraries and fonts keep their own licenses, in `vendor/` and `fonts/`.
+MIT. The fonts keep their own licenses, in `public/fonts/`.

@@ -10,7 +10,7 @@ const view = {turn: null, roll: null, seat: null, picked: null, hints: settings.
 
 function refreshView(game) {
   const turn = `${game.id}:${game.turns}`
-  const roll = `${turn}:${game.rolls}`
+  const roll = G.moment(game)
   const isNewTurn = turn !== view.turn
   if (isNewTurn) view.seat = null
   if (roll !== view.roll) view.picked = null

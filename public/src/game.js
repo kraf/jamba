@@ -51,7 +51,6 @@ export const total = player => sum(Object.values(player.cells).flatMap(c => Obje
 export function newGame(players, cols, id) {
   return {
     id,
-    seq: 0,
     cols,
     players: players.map(p => ({
       id: p.id,
@@ -76,7 +75,7 @@ const isFull = p => Object.values(p.cells).every(c => !c.includes(null))
 
 export function canWrite(g, col, row) {
   const cells = current(g).cells[col]
-  if (g.over || !g.rolls || !cells || cells[row] !== null) return false
+  if (g.over || !g.rolls || !cells || !isRow(row) || cells[row] !== null) return false
   if (g.called !== null) return col === 'call' && row === g.called
   switch (col) {
     case 'down':
@@ -102,7 +101,7 @@ export const canRoll = g => !g.over && g.rolls < 3 && !mustCall(g)
 export const canHold = g => g.rolls > 0 && canRoll(g)
 
 export function hold(g, die) {
-  if (!canHold(g)) return g
+  if (!canHold(g) || !DICE.includes(die)) return g
   return {...g, held: g.held.includes(die) ? g.held.filter(d => d !== die) : [...g.held, die]}
 }
 
@@ -138,7 +137,13 @@ function advance(g) {
   return turn === undefined ? {...next, over: true} : {...next, turn}
 }
 
-export const isNewer = (a, b) => !!a && (!b || a.id > b.id || (a.id === b.id && a.seq > b.seq))
+const MOVES = {hold, roll: g => roll(g), call, write}
+
+// Moves also come from other people's browsers. One that isn't allowed returns the same game.
+export const play = (g, move, args) => (Object.hasOwn(MOVES, move) && Array.isArray(args) ? MOVES[move](g, ...args) : g)
+
+// Changes with every roll and turn.
+export const moment = g => `${g.id}:${g.turns}:${g.rolls}`
 
 const isInt = (x, min, max) => Number.isInteger(x) && x >= min && x <= max
 const isCount = x => isInt(x, 0, Number.MAX_SAFE_INTEGER)
@@ -156,13 +161,13 @@ const isPlayer = (p, cols) =>
   Object.keys(p.cells).length === cols.length &&
   cols.every(c => isListOf(p.cells[c], isCell, ROWS.length))
 
-// Games arrive from other players' browsers and from storage, so nothing about them is certain.
+// For games from the browser's storage, which can hold anything.
 export function isGame(g) {
   if (!g || !isListOf(g.cols, c => COLS.includes(c)) || !g.cols.length || !isDistinct(g.cols)) return false
   if (!isListOf(g.players, p => isPlayer(p, g.cols)) || !isInt(g.players.length, 1, MAX_PLAYERS)) return false
   const isSeat = x => isInt(x, 0, g.players.length - 1)
   return (
-    [g.id, g.seq, g.turns].every(isCount) &&
+    [g.id, g.turns].every(isCount) &&
     typeof g.over === 'boolean' &&
     isSeat(g.turn) &&
     isInt(g.rolls, 0, 3) &&
